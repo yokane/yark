@@ -1,0 +1,69 @@
+name: Update yt-dlp
+
+on:
+  schedule:
+    # Check yt-dlp/yt-dlp releases every 6 hours (offset minute to avoid top-of-hour load)
+    - cron: "17 */6 * * *"
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "Optional yt-dlp release tag/version to pin (leave empty for latest)"
+        required: false
+        default: ""
+        type: string
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: update-yt-dlp
+  cancel-in-progress: false
+
+jobs:
+  update-yt-dlp:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v7
+
+      - name: Set up Python
+        uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+
+      - name: Check latest yt-dlp release and update files
+        id: update
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TARGET_VERSION: ${{ inputs.version }}
+        run: |
+          if [ -n "$TARGET_VERSION" ]; then
+            python3 .github/scripts/update_yt_dlp.py --version "$TARGET_VERSION"
+          else
+            python3 .github/scripts/update_yt_dlp.py
+          fi
+
+      - name: Create Pull Request
+        if: steps.update.outputs.updated == 'true'
+        uses: peter-evans/create-pull-request@v8
+        with:
+          token: ${{ secrets.GITHUB_TOKEN }}
+          branch: chore/update-yt-dlp
+          delete-branch: true
+          add-paths: |
+            pyproject.toml
+            poetry.lock
+          commit-message: "Update yt-dlp to ${{ steps.update.outputs.pypi_version }}"
+          title: "Update yt-dlp to ${{ steps.update.outputs.pypi_version }}"
+          body: |
+            Automated update of `yt-dlp` following the upstream release on [`yt-dlp/yt-dlp`](https://github.com/yt-dlp/yt-dlp).
+
+            - **Previous version (`pyproject.toml`)**: `${{ steps.update.outputs.current_version }}`
+            - **New version (PyPI / normalized)**: `${{ steps.update.outputs.pypi_version }}`
+            - **Upstream release**: [`${{ steps.update.outputs.release_tag }}`](${{ steps.update.outputs.release_url }})
+
+            ### Updated files
+            - `pyproject.toml`: Updated `yt-dlp` version pin
+            - `poetry.lock`: Updated `yt-dlp` version and wheel/sdist SHA-256 hashes from PyPI
