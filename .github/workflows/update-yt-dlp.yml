@@ -2,8 +2,8 @@ name: Update yt-dlp
 
 on:
   schedule:
-    # Check yt-dlp/yt-dlp releases every 6 hours (offset minute to avoid top-of-hour load)
-    - cron: "17 */6 * * *"
+    # Check yt-dlp/yt-dlp releases once daily (00:17 UTC / 09:17 JST, offset minute to avoid top-of-hour load)
+    - cron: "17 0 * * *"
   workflow_dispatch:
     inputs:
       version:
